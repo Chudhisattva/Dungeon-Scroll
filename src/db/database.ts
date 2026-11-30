@@ -1,12 +1,13 @@
 import Dexie, { type Table } from 'dexie';
 
 export type WikiCategory =
-  | 'NPC'
-  | 'Location'
-  | 'Faction'
-  | 'Item'
-  | 'Session'
-  | 'Lore';
+  | 'Overworld/Lore'
+  | 'Locations'
+  | 'Factions'
+  | 'NPCs'
+  | 'Monsters'
+  | 'Characters'
+  | 'Points of Interest';
 
 export interface CampaignProfile {
   id?: number;

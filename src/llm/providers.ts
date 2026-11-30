@@ -162,17 +162,28 @@ export async function draftWikiFromNotes(
     .toArray();
   const existingTitles = existingPages.map((p) => p.title);
 
-  const systemPrompt = `You are a structured campaign archivist for a D&D Dungeon Master.
-Convert the DM's rough notes into a clean JSON wiki entry without inventing major unstated canon.
-Return ONLY valid JSON matching this exact schema:
-{
-  "title": "Name of NPC, Location, Faction, Item, Session, or Lore",
-  "category": "NPC" | "Location" | "Faction" | "Item" | "Session" | "Lore",
-  "summary": "1-2 concise sentences summarizing who/what this is and why it matters.",
-  "body": "Organized Markdown notes with bullet points for traits, secrets, connections, and hooks.",
-  "tags": ["lowercase-tag-1", "lowercase-tag-2"],
-  "properNouns": ["Other proper nouns mentioned in the notes"]
-}`;
+const systemPrompt = [
+    'You are a structured campaign archivist for a D&D Dungeon Master.',
+    'Convert the DM rough notes into a clean JSON wiki entry.',
+    'Return ONLY valid JSON matching this exact schema:',
+    '{',
+    '  "title": string,',
+    '  "category": "Overworld/Lore" | "Locations" | "Factions" | "NPCs" | "Monsters" | "Characters" | "Points of Interest",',
+    '  "summary": string,',
+    '  "body": string,',
+    '  "tags": string[],',
+    '  "unlinkedMentions": string[]',
+    '}',
+    '',
+    'Category rules:',
+    '- "Characters": ONLY playable characters and allies in the Party.',
+    '- "NPCs": non-party characters (townsfolk, patrons, quest-givers, rivals, or other non-party figures).',
+    '- "Monsters": creatures, beasts, fiends, undead, constructs, or enemy stat/lore entries.',
+    '- "Locations": major regions, cities, towns, dungeons, keeps, or settlements.',
+    '- "Points of Interest": specific landmarks, taverns, shrines, rooms, traps, or notable spots.',
+    '- "Factions": guilds, noble houses, cults, armies, or organizations.',
+    '- "Overworld/Lore": world history, cosmology, planar/magic rules, travel lore, and campaign background.',
+  ].join('\n');
 
   const userPrompt = `EXISTING WIKI PAGE TITLES (for reference):
 ${existingTitles.length > 0 ? existingTitles.join(', ') : '(None yet)'}
@@ -183,14 +194,15 @@ ${roughNotes}`;
   const rawJson = await callCloudLLM(systemPrompt, userPrompt, true);
   const parsed = JSON.parse(rawJson);
 
-  const validCategories: WikiCategory[] = [
-    'NPC',
-    'Location',
-    'Faction',
-    'Item',
-    'Session',
-    'Lore',
-  ];
+const validCategories: WikiCategory[] = [
+  'Overworld/Lore',
+  'Locations',
+  'Factions',
+  'NPCs',
+  'Monsters',
+  'Characters',
+  'Points of Interest',
+];
   const category: WikiCategory = validCategories.includes(parsed.category)
     ? parsed.category
     : 'Lore';
