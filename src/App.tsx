@@ -157,15 +157,48 @@ export default function App() {
   
   interface ExtractedWikiPage {
   title: string;
-  category: string;
+  category: string; 
   summary?: string;
   body: string;
   tags?: string[];
 }
 
+const normalizeWikiCategory = (rawCategory?: string): WikiCategory => {
+  const key = (rawCategory || '').trim().toLowerCase();
+  const map: Record<string, WikiCategory> = {
+    'overworld/lore': 'Overworld/Lore',
+    lore: 'Overworld/Lore',
+    overworld: 'Overworld/Lore',
+    history: 'Overworld/Lore',
+    item: 'Overworld/Lore',
+    items: 'Overworld/Lore',
+    location: 'Locations',
+    locations: 'Locations',
+    place: 'Locations',
+    region: 'Locations',
+    faction: 'Factions',
+    factions: 'Factions',
+    organization: 'Factions',
+    guild: 'Factions',
+    npc: 'NPCs',
+    npcs: 'NPCs',
+    monster: 'Monsters',
+    monsters: 'Monsters',
+    creature: 'Monsters',
+    character: 'Characters',
+    characters: 'Characters',
+    pc: 'Characters',
+    'point of interest': 'Points of Interest',
+    'points of interest': 'Points of Interest',
+    poi: 'Points of Interest',
+    landmark: 'Points of Interest',
+  };
+  return map[key] || 'Overworld/Lore';
+};
+
 const handleCommitLoreToWiki = async (rawLoreText: string) => {
   const trimmedKey = settings.apiKey.trim();
-  const trimmedModel = settings.model.trim() || 'gemini-2.5-flash';
+  const trimmedModel = settings.model.trim() || 'gemini-3.5-flash';
   const cleanedNotes = rawLoreText.trim();
 
   const currentCampaign =
@@ -259,7 +292,7 @@ ${cleanedNotes}
 
       if (existing) {
         await db.pages.update(existing.id, {
-          category: item.category || existing.category || 'Overworld/Lore',
+          category: normalizeWikiCategory(item.category || existing.category),
           summary: item.summary || existing.summary || '',
           body: mergedBody,
           tags: Array.from(new Set([...(existing.tags || []), ...(item.tags || [])])),
@@ -269,7 +302,7 @@ ${cleanedNotes}
         await db.pages.add({
           campaignId: campaignId,
           title,
-          category: (item.category || 'Overworld/Lore') as WikiCategory,
+          category: normalizeWikiCategory(item.category),
           summary: item.summary || '',
           body: nextBody,
           tags: item.tags || [],
