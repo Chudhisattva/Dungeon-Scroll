@@ -192,28 +192,47 @@ const normalizeWikiCategory = (rawCategory?: string): WikiCategory => {
     lore: 'Overworld/Lore',
     overworld: 'Overworld/Lore',
     history: 'Overworld/Lore',
-    item: 'Overworld/Lore',
-    items: 'Overworld/Lore',
+    'world lore': 'Overworld/Lore',
+    myth: 'Overworld/Lore',
+
     location: 'Locations',
     locations: 'Locations',
     place: 'Locations',
     region: 'Locations',
+    town: 'Locations',
+    city: 'Locations',
+
     faction: 'Factions',
     factions: 'Factions',
     organization: 'Factions',
     guild: 'Factions',
+
     npc: 'NPCs',
     npcs: 'NPCs',
+
     monster: 'Monsters',
     monsters: 'Monsters',
     creature: 'Monsters',
+
     character: 'Characters',
     characters: 'Characters',
     pc: 'Characters',
+    pcs: 'Characters',
+
     'point of interest': 'Points of Interest',
     'points of interest': 'Points of Interest',
     poi: 'Points of Interest',
     landmark: 'Points of Interest',
+    cache: 'Points of Interest',
+    treasure: 'Points of Interest',
+    ruin: 'Points of Interest',
+    'quest hook': 'Points of Interest',
+    'potential quest': 'Points of Interest',
+    quest: 'Points of Interest',
+    rumor: 'Points of Interest',
+    rumour: 'Points of Interest',
+    lead: 'Points of Interest',
+    hook: 'Points of Interest',
   };
   return map[key] || 'Overworld/Lore';
 };
@@ -244,14 +263,23 @@ const campaignId: number = currentCampaign.id;
   setIsCommittingLore(true);
   setStatusBanner('Extracting entities, categories, and crosslinks...');
 
-  const prompt = `You are a D&D campaign archivist. Break the following lore notes into ALL distinct NPCs, locations, factions, items, or lore topics worth their own wiki page.
+  const prompt = `You are a strict D&D campaign archivist. Extract ONLY the distinct entities or topics explicitly mentioned in the lore notes below.
+
+CRITICAL ACCURACY RULES:
+- Stick strictly to facts stated in the notes. Do NOT invent lore, backstories, hazards, magic systems, or extra descriptions that were not written.
+- Do NOT create separate pages for things not actually mentioned in the notes.
+- If a detail is minimal or only a rumor in the notes, keep the entry concise and accurate to that rather than making things up.
 
 For EACH page:
-- Use clear, canonical names for "title" (e.g., "Captain Thorne", "Oakhaven", "Mara Vance").
-- Choose the best "category" (e.g., "NPC", "Location", "Faction", "Overworld/Lore", "Item").
-- Write a concise 1-2 sentence "summary".
-- Write "body" in clean Markdown using structured bullets where helpful, and wrap references to other wiki pages in double brackets like [[Oakhaven]] or [[Mara Vance]].
-- Include 2-5 short lowercase "tags" without "#" symbols.
+- "title": Use the clear canonical name from the notes (e.g., "Shadowspire", "Tatiana", "Buried Treasure").
+- "category": Choose the single best fit from: "Overworld/Lore", "Locations", "Factions", "NPCs", "Monsters", "Characters", "Points of Interest".
+  * Use "Locations" for settlements, regions, or established places.
+  * Use "Points of Interest" for specific sites, landmarks, caches, ruins, or rumored spots (such as buried treasure in the woods).
+  * Use "NPCs" for non-player characters and "Characters" for player characters.
+  * Use "Overworld/Lore" only for broader world history, rules, or setting-wide lore mentioned in the notes.
+- "summary": 1 concise sentence strictly summarizing what the notes say about it.
+- "body": Short, clean Markdown containing only facts from the notes (use [[Page Title]] for crosslinks to other extracted pages).
+- "tags": 1-3 short lowercase tags without "#" symbols.
 
 Return ONLY a JSON array of objects with keys: title, category, summary, body, tags.
 
