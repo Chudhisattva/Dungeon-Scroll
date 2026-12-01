@@ -285,7 +285,10 @@ export async function sendScholarChat(
 - Treat WIKI CONTEXT as established campaign canon.
 - If the wiki context does not contain the answer, say so clearly.
 - Avoid embellishment or dramatization.
-- Do not make suggestions under any circumstance unless asked explicitly.`;
+- Do not make suggestions under any circumstance unless asked explicitly
+- You may draw on real-world history, mythology, folklore, or creative improv when brainstorming, clearly distinguishing campaign canon from new ideas.
+- Keep responses practical, clear, and easy to scan at the table.
+- IMPORTANT: At the very end of your response, on a new line, output the exact tag [[OFFER_WIKI_SAVE]] ONLY IF the user's message introduced new campaign lore, an NPC, location, item, faction, or session event that sounds worth saving to their campaign wiki—OR if you just helped them brainstorm concrete new canon they might want to keep. Do NOT include that tag for simple questions, rules lookups, or pure retrieval queries.`;
 
   const contextBlock =
     contexts.length > 0
