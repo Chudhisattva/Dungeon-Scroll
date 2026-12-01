@@ -17,11 +17,12 @@ import {
   type RetrievedContext,
 } from './rag/indexer';
 import {
-  draftWikiFromNotes,
   PROVIDER_PRESETS,
   sendScholarChat,
   type ChatMessage,
 } from './llm/providers';
+
+const [isCommittingLore, setIsCommittingLore] = useState(false);
 
 const CATEGORIES: WikiCategory[] = [
   'Overworld/Lore',
@@ -136,7 +137,6 @@ export default function App() {
   ]);
   const [chatInput, setChatInput] = useState('');
   const [isChatting, setIsChatting] = useState(false);
-  const [isDraftingFromChat, setIsDraftingFromChat] = useState(false);
 
   // Indexer & Options state
   const [indexStatus, setIndexStatus] = useState('Local index idle.');
@@ -155,6 +155,145 @@ export default function App() {
     ok: boolean;
     message: string;
   } | null>(null);
+  
+  interface ExtractedWikiPage {
+  title: string;
+  category: string;
+  summary?: string;
+  body: string;
+  tags?: string[];
+}
+
+const handleCommitLoreToWiki = async (rawLoreText: string) => {
+  const trimmedKey = settings.apiKey.trim();
+  const trimmedModel = settings.model.trim() || 'gemini-2.5-flash';
+  const cleanedNotes = rawLoreText.trim();
+
+  const currentCampaign =
+  campaigns.find((c) => c.id === activeCampaignId) ?? null;
+
+if (!currentCampaign || currentCampaign.id === undefined) {
+  setStatusBanner('Select or create a campaign first before committing lore.');
+  return;
+}
+const campaignId: number = currentCampaign.id;
+
+  if (!trimmedKey) {
+    setStatusBanner('Add your Gemini API key in Options first.');
+    return;
+  }
+  if (!cleanedNotes) {
+    setStatusBanner('Paste rough lore or session notes before committing to the wiki.');
+    return;
+  }
+
+  setIsCommittingLore(true);
+  setStatusBanner('Extracting entities, categories, and crosslinks...');
+
+  const prompt = `You are a D&D campaign archivist. Break the following lore notes into ALL distinct NPCs, locations, factions, items, or lore topics worth their own wiki page.
+
+For EACH page:
+- Use clear, canonical names for "title" (e.g., "Captain Thorne", "Oakhaven", "Mara Vance").
+- Choose the best "category" (e.g., "NPC", "Location", "Faction", "Overworld/Lore", "Item").
+- Write a concise 1-2 sentence "summary".
+- Write "body" in clean Markdown using structured bullets where helpful, and wrap references to other wiki pages in double brackets like [[Oakhaven]] or [[Mara Vance]].
+- Include 2-5 short lowercase "tags" without "#" symbols.
+
+Return ONLY a JSON array of objects with keys: title, category, summary, body, tags.
+
+Lore notes:
+"""
+${cleanedNotes}
+"""`;
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(trimmedModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+          },
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      throw new Error(errData?.error?.message || `HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const jsonText =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '[]';
+    const parsed = JSON.parse(jsonText);
+    const extracted: ExtractedWikiPage[] = Array.isArray(parsed) ? parsed : [];
+
+    if (extracted.length === 0) {
+      setStatusBanner('No distinct wiki pages were found in those notes.');
+      return;
+    }
+
+    const existingPages = await db.pages
+      .where('campaignId')
+      .equals(campaignId)
+      .toArray();
+
+    const byTitle = new Map(
+      existingPages.map((page: any) => [String(page.title).toLowerCase(), page])
+    );
+
+    const committedTitles: string[] = [];
+
+    for (const item of extracted) {
+      const title = (item.title || '').trim();
+      if (!title) continue;
+
+      const existing = byTitle.get(title.toLowerCase());
+      const nextBody = (item.body || item.summary || '').trim();
+      const mergedBody = existing?.body
+        ? `${existing.body}\n\n---\n\n${nextBody}`
+        : nextBody;
+
+      if (existing) {
+        await db.pages.update(existing.id, {
+          category: item.category || existing.category || 'Overworld/Lore',
+          summary: item.summary || existing.summary || '',
+          body: mergedBody,
+          tags: Array.from(new Set([...(existing.tags || []), ...(item.tags || [])])),
+          updatedAt: Date.now(),
+        });
+      } else {
+        await db.pages.add({
+          campaignId: campaignId,
+          title,
+          category: (item.category || 'Overworld/Lore') as WikiCategory,
+          summary: item.summary || '',
+          body: nextBody,
+          tags: item.tags || [],
+          links: []
+          ,createdAt: Date.now(),
+          updatedAt: Date.now(),
+        });
+      }
+
+      committedTitles.push(title);
+    }
+
+    // If your app has a re-index function (like handleReindex or rebuildIndex), call it right here.
+    setStatusBanner(
+      `Committed ${committedTitles.length} pages: ${committedTitles.join(', ')}.`
+    );
+  } catch (err: any) {
+    setStatusBanner(`Commit failed: ${err?.message || 'Could not parse lore output.'}`);
+  } finally {
+    setIsCommittingLore(false);
+  }
+};
+  
   const handleTestConnection = async () => {
   const trimmedKey = settings.apiKey.trim();
   const trimmedModel = settings.model.trim() || 'gemini-2.5-flash';
@@ -561,29 +700,6 @@ export default function App() {
       ]);
     } finally {
       setIsChatting(false);
-    }
-  }
-
-  async function handleConvertChatToWiki(seedText: string) {
-    if (!activeCampaignId) return;
-    setIsDraftingFromChat(true);
-    try {
-      const drafted = await draftWikiFromNotes(activeCampaignId, seedText);
-      setSelectedPageId(null);
-      setTitle(drafted.title);
-      setCategory(normalizeCategory(drafted.category));
-      setSummary(drafted.summary);
-      setBody(drafted.body);
-      setTagsInput(drafted.tags.join(', '));
-      setUnlinkedMentions(drafted.unlinkedMentions);
-      setIsEditing(true);
-      setActiveView('scribe');
-    } catch (err) {
-      setStatusBanner(
-        err instanceof Error ? err.message : 'Failed to draft wiki entry from chat.'
-      );
-    } finally {
-      setIsDraftingFromChat(false);
     }
   }
 
@@ -1858,8 +1974,7 @@ export default function App() {
                         </span>
                         <button
                           type="button"
-                          disabled={isDraftingFromChat}
-                          onClick={() => handleConvertChatToWiki(msg.wikiDraftSeed!)}
+                          onClick={() => handleCommitLoreToWiki(msg.wikiDraftSeed!)}
                           style={{
                             backgroundColor: THEME.tealBtn,
                             color: '#fff',
@@ -1871,7 +1986,7 @@ export default function App() {
                             cursor: 'pointer',
                           }}
                         >
-                          {isDraftingFromChat ? 'Drafting...' : 'Yes, Draft Entry'}
+                          {isCommittingLore ? 'Committing...' : 'Commit to Wiki'}
                         </button>
                       </div>
                     )}
