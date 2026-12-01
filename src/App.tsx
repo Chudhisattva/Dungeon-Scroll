@@ -282,7 +282,12 @@ ${cleanedNotes}
       committedTitles.push(title);
     }
 
-    // If your app has a re-index function (like handleReindex or rebuildIndex), call it right here.
+    const refreshedPages = await db.pages
+  .where('campaignId')
+  .equals(campaignId)
+  .toArray();
+setPages(refreshedPages);
+
     setStatusBanner(
       `Committed ${committedTitles.length} pages: ${committedTitles.join(', ')}.`
     );
