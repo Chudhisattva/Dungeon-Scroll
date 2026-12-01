@@ -150,6 +150,58 @@ export default function App() {
     localEmbeddingModel: 'Xenova/all-MiniLM-L6-v2',
   });
   const [statusBanner, setStatusBanner] = useState('');
+  const [isTestingKey, setIsTestingKey] = useState(false);
+  const [keyTestResult, setKeyTestResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const handleTestConnection = async () => {
+  const trimmedKey = settings.apiKey.trim();
+  const trimmedModel = settings.model.trim() || 'gemini-2.5-flash';
+
+  if (!trimmedKey) {
+    setKeyTestResult({
+      ok: false,
+      message: 'Paste an API key first, then test the connection.',
+    });
+    return;
+  }
+
+  setIsTestingKey(true);
+  setKeyTestResult(null);
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(trimmedModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'Reply with OK' }] }],
+        }),
+      }
+    );
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => null);
+      const apiMessage =
+        errData?.error?.message || `HTTP ${response.status} from Gemini API`;
+      setKeyTestResult({ ok: false, message: apiMessage });
+    } else {
+      setKeyTestResult({
+        ok: true,
+        message: `Connected to ${trimmedModel}. Ready to save.`,
+      });
+    }
+  } catch {
+    setKeyTestResult({
+      ok: false,
+      message: 'Network error reaching Google AI Studio API.',
+    });
+  } finally {
+    setIsTestingKey(false);
+  }
+};
 
   const activeCampaign =
     campaigns.find((c) => c.id === activeCampaignId) ?? null;
@@ -1954,6 +2006,51 @@ export default function App() {
                   </button>
                 </div>
               </form>
+
+              <div style={{ marginTop: '0.6rem', marginBottom: '0.85rem', fontSize: '0.82rem', color: THEME.textMuted }}>
+  <span>Need a free key? </span>
+  <a
+    href="https://aistudio.google.com/api-keys"
+    target="_blank"
+    rel="noopener noreferrer"
+    style={{ color: THEME.link, textDecoration: 'underline' }}
+  >
+    Open Google AI Studio API Keys
+  </a>
+  <span> — sign in, create a key, paste it above, and save.</span>
+</div>
+
+<div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+  <button
+    type="button"
+    onClick={handleTestConnection}
+    disabled={isTestingKey}
+    style={{
+      padding: '0.55rem 0.9rem',
+      borderRadius: '6px',
+      border: `1px solid ${THEME.border}`,
+      backgroundColor: THEME.surface,
+      color: THEME.text,
+      cursor: isTestingKey ? 'not-allowed' : 'pointer',
+      opacity: isTestingKey ? 0.7 : 1,
+    }}
+  >
+    {isTestingKey ? 'Testing...' : 'Test Connection'}
+  </button>
+</div>
+
+{keyTestResult && (
+  <p
+    style={{
+      marginTop: '0.6rem',
+      marginBottom: 0,
+      fontSize: '0.82rem',
+      color: keyTestResult.ok ? '#4ade80' : '#f87171',
+    }}
+  >
+    {keyTestResult.message}
+  </p>
+)}
 
               <div
                 style={{
