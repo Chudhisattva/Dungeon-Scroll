@@ -263,7 +263,8 @@ const campaignId: number = currentCampaign.id;
   setIsCommittingLore(true);
   setStatusBanner('Extracting entities, categories, and crosslinks...');
 
-  const prompt = `You are a strict D&D campaign archivist. Extract ONLY the distinct entities or topics explicitly mentioned in the lore notes below.
+  const prompt = `You are a strict D&D campaign archivist. Extract ONLY the distinct entities or topics explicitly mentioned in the lore notes below. if the notes mention a potential quest, rescue, rumor, or lead (like people captured by bandits or a rumored cache), you can create a concise entry for that hook/lead (e.g., "Captured Villagers" or "Bandit Captives") and categorize it as "Quest Hook" or "Point of Interest" so your normalizer routes it straight into Points of Interest
+.
 
 CRITICAL ACCURACY RULES:
 - Stick strictly to facts stated in the notes. Do NOT invent lore, backstories, hazards, magic systems, or extra descriptions that were not written.

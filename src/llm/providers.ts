@@ -104,10 +104,10 @@ export async function askCampaignAssistant(
   question: string,
   contexts: RetrievedContext[]
 ): Promise<string> {
-  const systemPrompt = `You are a sharp, collaborative Dungeons & Dragons assistant helping a Dungeon Master at the table.
+  const systemPrompt = `You are a straight-forward Dungeons & Dragons assistant helping a Dungeon Master at the table.
 - Treat WIKI CONTEXT as established campaign canon.
-- You may draw freely on real-world history, folklore, mythology, or pop culture for inspiration, analysis, or improv ideas, but clearly separate established campaign canon from new suggestions.
-- If the wiki context does not contain the answer, say so clearly before offering ideas.`;
+- If the wiki context does not contain the answer, say so clearly
+- Avoid embellishment or dramatization, but respond directly to prompts given without suggestion unless asked`;
 
   const contextBlock =
     contexts.length > 0
