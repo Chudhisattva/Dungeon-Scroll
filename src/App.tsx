@@ -96,6 +96,28 @@ export default function App() {
   const [pages, setPages] = useState<WikiPage[]>([]);
   const [chunkCount, setChunkCount] = useState(0);
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
+  const [pageHistory, setPageHistory] = useState<number[]>([]);
+
+  function openWikiPage(nextPageId: number | null) {
+    if (
+      nextPageId !== null &&
+      selectedPageId !== null &&
+      selectedPageId !== nextPageId
+    ) {
+      setPageHistory((prev) => [...prev, selectedPageId]);
+    }
+    setSelectedPageId(nextPageId);
+  }
+
+  function handleWikiBack() {
+    setPageHistory((prev) => {
+      if (prev.length === 0) return prev;
+      const next = [...prev];
+      const previousPageId = next.pop()!;
+      setSelectedPageId(previousPageId);
+      return next;
+    });
+  }
   const [isEditing, setIsEditing] = useState(false);
 
   // Expanded categories in Wiki Scribe accordion
@@ -415,6 +437,7 @@ setPages(refreshedPages);
     if (!campaign.id) return;
     setActiveCampaignId(campaign.id);
     setSelectedPageId(null);
+    setPageHistory([]);
     setIsEditing(false);
     setQuickQuery('');
     setQuickSnapshot('');
@@ -566,7 +589,7 @@ setPages(refreshedPages);
       (p) => p.title.toLowerCase() === targetTitle.toLowerCase()
     );
     if (found?.id) {
-      setSelectedPageId(found.id);
+      openWikiPage(found.id);
       setExpandedCategories((prev) => ({ ...prev, [found.category]: true }));
       setIsEditing(false);
       setActiveView('scribe');
@@ -1573,7 +1596,27 @@ setPages(refreshedPages);
                       marginBottom: '0.75rem',
                       gap: '0.5rem',
                     }}
-                  >
+                  >  
+                    
+                    {pageHistory.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleWikiBack}
+                        style={{
+                          backgroundColor: THEME.surfaceElevated,
+                          border: `1px solid ${THEME.accent}`,
+                          color: THEME.link,
+                          borderRadius: '6px',
+                          padding: '0.3rem 0.65rem',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ← Back
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => setSelectedPageId(null)}
@@ -1593,7 +1636,10 @@ setPages(refreshedPages);
                     <div style={{ display: 'flex', gap: '0.45rem' }}>
                       <button
                         type="button"
-                        onClick={() => startEditPage(selectedPage)}
+                        onClick={() => {
+                      setSelectedPageId(null);
+                      setPageHistory([]);
+                    }}
                         style={{
                           backgroundColor: THEME.surfaceElevated,
                           color: THEME.text,
@@ -1714,7 +1760,7 @@ setPages(refreshedPages);
                           <button
                             key={b.id}
                             type="button"
-                            onClick={() => setSelectedPageId(b.id ?? null)}
+                            onClick={() => openWikiPage(b.id ?? null)}
                             style={{
                               backgroundColor: THEME.surfaceInset,
                               color: THEME.link,
@@ -1829,7 +1875,7 @@ setPages(refreshedPages);
                                 <button
                                   key={p.id}
                                   type="button"
-                                  onClick={() => setSelectedPageId(p.id ?? null)}
+                                  onClick={() => openWikiPage(p.id ?? null)}
                                   style={{
                                     textAlign: 'left',
                                     backgroundColor: THEME.surfaceInset,
@@ -1973,7 +2019,7 @@ setPages(refreshedPages);
                             key={src.pageId}
                             type="button"
                             onClick={() => {
-                              setSelectedPageId(src.pageId);
+                              openWikiPage(src.pageId);
                               setIsEditing(false);
                               setActiveView('scribe');
                             }}
