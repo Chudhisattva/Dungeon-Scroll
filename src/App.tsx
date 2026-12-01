@@ -878,16 +878,15 @@ export default function App() {
         flexDirection: 'column',
       }}
     >
-      <header
+<header
         style={{
-          padding: '0.95rem 1.25rem',
+          padding: '0.8rem 1rem',
           backgroundColor: THEME.surface,
           borderBottom: `1px solid ${THEME.border}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.85rem',
-          flexWrap: 'wrap',
+          gap: '0.75rem',
         }}
       >
         <button
@@ -900,43 +899,70 @@ export default function App() {
             padding: 0,
             display: 'flex',
             alignItems: 'center',
-            gap: '0.75rem',
+            gap: '0.6rem',
             cursor: 'pointer',
+            minWidth: 0,
+            flex: '1 1 auto',
           }}
         >
           <img
             src={`${import.meta.env.BASE_URL}DS-logo.png`}
             alt="Dungeon Scrolls Emblem"
             style={{
-              height: '64px',
+              height: '52px',
               width: 'auto',
               objectFit: 'contain',
+              flexShrink: 0,
             }}
           />
           <img
             src={`${import.meta.env.BASE_URL}DS-long-logo.png`}
             alt="Dungeon Scrolls"
             style={{
-              height: '58px',
+              height: '46px',
               width: 'auto',
-              maxWidth: '300px',
+              maxWidth: 'min(260px, 42vw)',
               objectFit: 'contain',
+              minWidth: 0,
             }}
           />
         </button>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            gap: '0.15rem',
+            textAlign: 'right',
+            flexShrink: 0,
+            maxWidth: '38%',
+          }}
+        >
           <span
             style={{
               fontFamily: 'Georgia, "Times New Roman", serif',
-              fontSize: '0.95rem',
+              fontSize: '0.9rem',
               color: THEME.link,
               fontWeight: 700,
+              lineHeight: 1.2,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
             }}
           >
             {activeCampaign?.name}
           </span>
-          <span style={{ fontSize: '0.75rem', color: THEME.textMuted }}>
+          <span
+            style={{
+              fontSize: '0.72rem',
+              color: THEME.textMuted,
+              lineHeight: 1.2,
+              maxWidth: '100%',
+            }}
+          >
             {indexStatus}
           </span>
         </div>
