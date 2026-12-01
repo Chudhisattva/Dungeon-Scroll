@@ -675,7 +675,7 @@ export default function App() {
 
   const shellStyle: React.CSSProperties = {
     minHeight: '100vh',
-    backgroundImage: `${THEME.bgOverlay}, url("%{import.meta.env.BASE_URL}background.jpg")`,
+    backgroundImage: `${THEME.bgOverlay}, url("${import.meta.env.BASE_URL}background.jpg")`,
     backgroundSize: 'cover',
     backgroundPosition: 'center',
     backgroundAttachment: 'fixed',
@@ -717,8 +717,8 @@ export default function App() {
           }}
         >
           <img
-            src={'${import.meta.env.BASE_URL}Master-logo.png'}
-            alt="Dungeon Scrolls Master Emblem"
+            src={`${import.meta.env.BASE_URL}Master-logo.png`}
+            alt="Dungeon Scroll Master Emblem"
             style={{
               width: '100%',
               maxWidth: '340px',
@@ -905,7 +905,7 @@ export default function App() {
           }}
         >
           <img
-            src={'${import.meta.env.BASE_URL}DS-logo.png'}
+            src={`${import.meta.env.BASE_URL}DS-logo.png`}
             alt="Dungeon Scrolls Emblem"
             style={{
               height: '64px',
@@ -914,7 +914,7 @@ export default function App() {
             }}
           />
           <img
-            src={'${import.meta.env.BASE_URL}DS-long-logo.png'}
+            src={`${import.meta.env.BASE_URL}DS-long-logo.png`}
             alt="Dungeon Scrolls"
             style={{
               height: '58px',
