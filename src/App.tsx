@@ -22,8 +22,6 @@ import {
   type ChatMessage,
 } from './llm/providers';
 
-const [isCommittingLore, setIsCommittingLore] = useState(false);
-
 const CATEGORIES: WikiCategory[] = [
   'Overworld/Lore',
   'Locations',
@@ -87,6 +85,7 @@ function normalizeCategory(raw: unknown): WikiCategory {
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
   const [campaigns, setCampaigns] = useState<CampaignProfile[]>([]);
+  const [isCommittingLore, setIsCommittingLore] = useState(false);
   const [activeCampaignId, setActiveCampaignId] = useState<number | null>(null);
   const [newCampaignName, setNewCampaignName] = useState('');
   const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
