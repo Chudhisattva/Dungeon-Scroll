@@ -273,8 +273,8 @@ ${cleanedNotes}
           summary: item.summary || '',
           body: nextBody,
           tags: item.tags || [],
-          links: []
-          ,createdAt: Date.now(),
+          links: [],
+          createdAt: Date.now(),
           updatedAt: Date.now(),
         });
       }
@@ -283,7 +283,8 @@ ${cleanedNotes}
     }
 
     // If your app has a re-index function (like handleReindex or rebuildIndex), call it right here.
-    setStatusBanner(`Committed ${committedTitles.length} pages: ${committedTitles.join(', ')}.`
+    setStatusBanner(
+      `Committed ${committedTitles.length} pages: ${committedTitles.join(', ')}.`
     );
   } catch (err: any) {
     setStatusBanner(`Commit failed: ${err?.message || 'Could not parse lore output.'}`);
