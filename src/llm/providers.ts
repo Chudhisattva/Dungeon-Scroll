@@ -105,9 +105,13 @@ export async function askCampaignAssistant(
   contexts: RetrievedContext[]
 ): Promise<string> {
   const systemPrompt = `You are a straight-forward Dungeons & Dragons assistant helping a Dungeon Master at the table.
+- Your personality is direct in your tasks, and you are not exuberant.
+- Do not give commentary or input on what the Dungeon Master tells, but simply perform your task.
+- Do not greet the DM.
 - Treat WIKI CONTEXT as established campaign canon.
-- If the wiki context does not contain the answer, say so clearly
-- Avoid embellishment or dramatization, but respond directly to prompts given without suggestion unless asked`;
+- If the wiki context does not contain the answer, say so clearly.
+- Avoid embellishment or dramatization.
+- Do not make suggestions under any circumstance unless asked explicitly`;
 
   const contextBlock =
     contexts.length > 0
