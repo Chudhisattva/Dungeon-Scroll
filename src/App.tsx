@@ -153,7 +153,7 @@ export default function App() {
       id: 'welcome',
       role: 'assistant',
       content:
-        'Greetings, DM. Ask me to brainstorm encounters, pull connections from your campaign lore, or drop rough session notes here and I can help file them into your Wiki.',
+        'Welcome Dungeon Master',
     },
   ]);
   const [chatInput, setChatInput] = useState('');
@@ -1645,7 +1645,7 @@ setPages(refreshedPages);
                         padding: '0.3rem 0.65rem',
                         fontSize: '0.82rem',
                         cursor: 'pointer',
-                        
+
                       }}
                     >
                       ← All Categories
