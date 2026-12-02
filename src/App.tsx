@@ -337,31 +337,19 @@ ${cleanedNotes}
 
       const existing = byTitle.get(title.toLowerCase());
       const nextBody = (item.body || item.summary || '').trim();
-      const mergedBody = existing?.body
-        ? `${existing.body}\n\n---\n\n${nextBody}`
-        : nextBody;
-
+      
+    
       if (existing) {
-        await db.pages.update(existing.id, {
-          category: normalizeWikiCategory(item.category || existing.category),
-          summary: item.summary || existing.summary || '',
-          body: mergedBody,
-          tags: Array.from(new Set([...(existing.tags || []), ...(item.tags || [])])),
-          updatedAt: Date.now(),
-        });
-      } else {
-        await db.pages.add({
-          campaignId: campaignId,
-          title,
-          category: normalizeWikiCategory(item.category),
-          summary: item.summary || '',
-          body: nextBody,
-          tags: item.tags || [],
-          links: [],
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        });
-      }
+  await db.pages.update(existing.id, {
+    category: normalizeWikiCategory(existing.category || item.category),
+    summary: existing.summary || item.summary || '',
+    body: existing.body && nextBody
+      ? `${existing.body}\n\n---\n\n${nextBody}`
+      : (existing.body || nextBody),
+    tags: Array.from(new Set([...(existing.tags || []), ...(item.tags || [])])),
+    updatedAt: Date.now(),
+  });
+}
 
       committedTitles.push(title);
     }
@@ -1666,8 +1654,7 @@ setPages(refreshedPages);
                       <button
                         type="button"
                         onClick={() => {
-                      setSelectedPageId(null);
-                      setPageHistory([]);
+                      startEditPage(selectedPage)
                     }}
                         style={{
                           backgroundColor: THEME.surfaceElevated,
