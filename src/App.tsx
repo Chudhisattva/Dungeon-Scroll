@@ -82,6 +82,74 @@ function normalizeCategory(raw: unknown): WikiCategory {
   return 'Overworld/Lore';
 }
 
+function formatScholarMarkdown(rawText: string) {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return (
+      <span style={{ color: THEME.textMuted, fontStyle: 'italic' }}>
+        (No text returned by Scholar.)
+      </span>
+    );
+  }
+
+  const renderInlineBold = (line: string, keyPrefix: string) => {
+    const tokens = line.split(/(\*\*[^*]+\*\*)/g);
+    return tokens.map((token, i) => {
+      if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+        return <strong key={`${keyPrefix}-b-${i}`}>{token.slice(2, -2)}</strong>;
+      }
+      return <React.Fragment key={`${keyPrefix}-t-${i}`}>{token}</React.Fragment>;
+    });
+  };
+
+  const lines = trimmed.split('\n');
+  const blocks: React.ReactNode[] = [];
+  let bulletItems: string[] = [];
+
+  const flushBullets = (keyBase: string) => {
+    if (bulletItems.length === 0) return;
+    blocks.push(
+      <ul
+        key={`${keyBase}-ul`}
+        style={{
+          margin: '0.35rem 0',
+          paddingLeft: '1.25rem',
+          textAlign: 'left',
+        }}
+      >
+        {bulletItems.map((item, idx) => (
+          <li key={`${keyBase}-li-${idx}`} style={{ marginBottom: '0.2rem' }}>
+            {renderInlineBold(item, `${keyBase}-li-${idx}`)}
+          </li>
+        ))}
+      </ul>
+    );
+    bulletItems = [];
+  };
+
+  lines.forEach((line, idx) => {
+    const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
+    if (bulletMatch) {
+      bulletItems.push(bulletMatch[1]);
+    } else {
+      flushBullets(`line-${idx}`);
+      if (line.trim() === '') {
+        blocks.push(<div key={`sp-${idx}`} style={{ height: '0.45rem' }} />);
+      } else {
+        blocks.push(
+          <div key={`p-${idx}`} style={{ textAlign: 'left' }}>
+            {renderInlineBold(line, `p-${idx}`)}
+          </div>
+        );
+      }
+    }
+  });
+
+  flushBullets('end');
+
+  return <div style={{ lineHeight: 1.55, textAlign: 'left' }}>{blocks}</div>;
+}
+
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('home');
   const [campaigns, setCampaigns] = useState<CampaignProfile[]>([]);
@@ -329,7 +397,8 @@ ${cleanedNotes}
       existingPages.map((page: any) => [String(page.title).toLowerCase(), page])
     );
 
-    const committedTitles: string[] = [];
+const committedTitles: string[] = [];
+    const createdPages: WikiPage[] = [];
 
     for (const item of extracted) {
       const title = (item.title || '').trim();
@@ -337,39 +406,99 @@ ${cleanedNotes}
 
       const existing = byTitle.get(title.toLowerCase());
       const nextBody = (item.body || item.summary || '').trim();
-      
-    
-      if (existing) {
-  await db.pages.update(existing.id, {
-    category: normalizeWikiCategory(existing.category || item.category),
-    summary: existing.summary || item.summary || '',
-    body: existing.body && nextBody
-      ? `${existing.body}\n\n---\n\n${nextBody}`
-      : (existing.body || nextBody),
-    tags: Array.from(new Set([...(existing.tags || []), ...(item.tags || [])])),
-    updatedAt: Date.now(),
-  });
-}
+      const nextSummary = (item.summary || '').trim();
+      const nextTags = Array.isArray(item.tags)
+        ? item.tags.map((t) => String(t).trim()).filter(Boolean)
+        : [];
+      const nextLinks = extractWikiLinks(`${nextSummary}\n${nextBody}`);
 
-      committedTitles.push(title);
+      if (existing?.id) {
+        const mergedTags = Array.from(
+          new Set([...(existing.tags || []), ...nextTags])
+        );
+        await db.pages.update(existing.id, {
+          category: normalizeWikiCategory(existing.category || item.category),
+          summary: existing.summary || nextSummary,
+          body:
+            existing.body && nextBody
+              ? `${existing.body}\n\n---\n\n${nextBody}`
+              : existing.body || nextBody,
+          tags: mergedTags,
+          links: extractWikiLinks(
+            `${existing.summary || nextSummary}\n${
+              existing.body && nextBody
+                ? `${existing.body}\n\n---\n\n${nextBody}`
+                : existing.body || nextBody
+            }`
+          ),
+          updatedAt: Date.now(),
+        });
+        committedTitles.push(title);
+      } else {
+        const now = Date.now();
+        const normalizedCat = normalizeWikiCategory(item.category);
+        const newId = await db.pages.add({
+          campaignId,
+          title,
+          category: normalizedCat,
+          summary: nextSummary,
+          body: nextBody,
+          tags: nextTags,
+          links: nextLinks,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+        const newPage: WikiPage = {
+          id: newId,
+          campaignId,
+          title,
+          category: normalizedCat,
+          summary: nextSummary,
+          body: nextBody,
+          tags: nextTags,
+          links: nextLinks,
+          createdAt: now,
+          updatedAt: now,
+        };
+
+        createdPages.push(newPage);
+        committedTitles.push(title);
+      }
     }
 
-    const refreshedPages = await db.pages
-  .where('campaignId')
-  .equals(campaignId)
-  .toArray();
-setPages(refreshedPages);
+    if (committedTitles.length === 0) {
+      setStatusBanner('No valid wiki pages could be extracted.');
+      return;
+    }
+
+    await loadCampaignData(campaignId);
+
+    if (createdPages.length > 0) {
+      setIsIndexing(true);
+      try {
+        for (const page of createdPages) {
+          await indexWikiPage(page);
+        }
+        setChunkCount(
+          await db.chunks.where('campaignId').equals(campaignId).count()
+        );
+      } finally {
+        setIsIndexing(false);
+      }
+    }
 
     setStatusBanner(
-      `Committed ${committedTitles.length} pages: ${committedTitles.join(', ')}.`
+      `Committed ${committedTitles.length} page(s): ${committedTitles.join(', ')}.`
     );
   } catch (err: any) {
-    setStatusBanner(`Commit failed: ${err?.message || 'Could not parse lore output.'}`);
+    setStatusBanner(
+      `Commit failed: ${err?.message || 'Could not parse lore output.'}`
+    );
   } finally {
     setIsCommittingLore(false);
   }
 };
-  
   const handleTestConnection = async () => {
   const trimmedKey = settings.apiKey.trim();
   const trimmedModel = settings.model.trim() || 'gemini-2.5-flash';
@@ -2018,9 +2147,11 @@ setPages(refreshedPages);
                       }`,
                     }}
                   >
-                    <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>
-                      {msg.content}
-                    </div>
+                    {msg.role === 'assistant' ? (
+  formatScholarMarkdown(msg.content)
+) : (
+  <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{msg.content}</div>
+)}
 
                     {msg.sources && msg.sources.length > 0 && (
                       <div
