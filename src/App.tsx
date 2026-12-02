@@ -1645,6 +1645,7 @@ setPages(refreshedPages);
                         padding: '0.3rem 0.65rem',
                         fontSize: '0.82rem',
                         cursor: 'pointer',
+                        
                       }}
                     >
                       ← All Categories
