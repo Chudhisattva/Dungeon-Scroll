@@ -79,7 +79,7 @@ function normalizeCategory(raw: unknown): WikiCategory {
       return 'Points of Interest';
     }
   }
-  return 'Overworld/Lore';
+return 'Overworld/Lore';
 }
 
 function formatScholarMarkdown(rawText: string) {
@@ -128,9 +128,32 @@ function formatScholarMarkdown(rawText: string) {
   };
 
   lines.forEach((line, idx) => {
-    const bulletMatch = line.match(/^\s*[-*]\s+(.*)$/);
-    if (bulletMatch) {
-      bulletItems.push(bulletMatch[1]);
+    const headingMatch = line.match(/^\s*(#{2,4})\s+(.*)$/);
+    const bulletMatch = line.match(/^\s*(?:[-*•]+\s+)+(.*)$/);
+
+    if (headingMatch) {
+      flushBullets(`line-${idx}`);
+      const level = headingMatch[1].length;
+      const headingText = headingMatch[2].trim();
+      blocks.push(
+        <div
+          key={`h-${idx}`}
+          style={{
+            marginTop: idx === 0 ? 0 : '0.65rem',
+            marginBottom: '0.25rem',
+            fontFamily: 'Georgia, "Times New Roman", serif',
+            fontWeight: 700,
+            fontSize: level <= 2 ? '1.1rem' : '1rem',
+            color: THEME.link,
+            textAlign: 'left',
+          }}
+        >
+          {renderInlineBold(headingText, `h-${idx}`)}
+        </div>
+      );
+    } else if (bulletMatch) {
+      const cleanedItem = bulletMatch[1].replace(/^(?:[-*•]+\s*)+/, '').trim();
+      bulletItems.push(cleanedItem);
     } else {
       flushBullets(`line-${idx}`);
       if (line.trim() === '') {
