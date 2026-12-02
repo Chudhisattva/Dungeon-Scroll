@@ -315,9 +315,12 @@ export async function sendScholarChat(
   const tag = '[[OFFER_WIKI_SAVE]]';
   const suggestAddToWiki = raw.includes(tag);
   const cleanedReply = raw.replace(tag, '').trim();
+  const fallbackReply = suggestAddToWiki
+  ? 'Lore notes received. Ready to extract and commit entities to the Wiki.'
+  : '(No response text returned; try rephrasing or resending.)';
 
-  return {
-    reply: cleanedReply,
-    suggestAddToWiki,
-  };
+return {
+  reply: cleanedReply || fallbackReply,
+  suggestAddToWiki,
+};
 }
