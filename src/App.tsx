@@ -1374,8 +1374,9 @@ const committedTitles: string[] = [];
       >
         <aside
           style={{
-            width: '220px',
-            minWidth: '190px',
+            flex: '1 1 200px',
+            maxWidth: '240px',
+            minWidth: 0,
             backgroundColor: THEME.surface,
             borderRight: `1px solid ${THEME.border}`,
             padding: '1rem 0.75rem',
@@ -1438,11 +1439,13 @@ const committedTitles: string[] = [];
 
         <main
           style={{
-            flex: 1,
-            minWidth: '300px',
-            padding: '1.25rem 1.5rem',
+            flex: '999 1 0%',
+            minWidth: 0,
+            width: '100%',
+            padding: '1.25rem 1rem',
             maxWidth: '900px',
             margin: '0 auto',
+            boxSizing: 'border-box',
           }}
         >
           {statusBanner && (
