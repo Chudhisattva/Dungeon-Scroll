@@ -1274,8 +1274,34 @@ const committedTitles: string[] = [];
         display: 'flex',
         flexDirection: 'column',
       }}
+      
     >
+      <style>{`
+          @media (max-width: 700px) {
+            .ds-workspace {
+              flex-direction: column !important;
+              flex-wrap: nowrap !important;
+            }
+            .ds-sidebar {
+              width: 100% !important;
+              min-width: 0 !important;
+              max-width: none !important;
+              border-right: none !important;
+              border-bottom: 1px solid #5c4732 !important;
+              box-sizing: border-box;
+            }
+            .ds-main {
+              width: 100% !important;
+              min-width: 0 !important;
+              max-width: none !important;
+              padding: 1rem 0.85rem !important;
+              box-sizing: border-box;
+            }
+          }
+        `}</style>
+        
 <header
+        
         style={{
           padding: '0.8rem 1rem',
           backgroundColor: THEME.surface,
@@ -1366,6 +1392,7 @@ const committedTitles: string[] = [];
       </header>
 
       <div
+        className="ds-workspace"
         style={{
           display: 'flex',
           flex: 1,
@@ -1374,9 +1401,8 @@ const committedTitles: string[] = [];
       >
         <aside
           style={{
-            flex: '1 1 200px',
-            maxWidth: '240px',
-            minWidth: 0,
+            width: '220px',
+            minWidth: '190px',
             backgroundColor: THEME.surface,
             borderRight: `1px solid ${THEME.border}`,
             padding: '1rem 0.75rem',
@@ -1439,13 +1465,11 @@ const committedTitles: string[] = [];
 
         <main
           style={{
-            flex: '999 1 0%',
-            minWidth: 0,
-            width: '100%',
-            padding: '1.25rem 1rem',
+            flex: 1,
+            minWidth: '300px',
+            padding: '1.25rem 1.5rem',
             maxWidth: '900px',
             margin: '0 auto',
-            boxSizing: 'border-box',
           }}
         >
           {statusBanner && (
@@ -1512,7 +1536,7 @@ const committedTitles: string[] = [];
 
                 <form
                   onSubmit={handleQuickScribeSubmit}
-                  style={{ display: 'flex', gap: '0.5rem' }}
+                  style={{ display: 'flex', gap: '0.5rem', minWidth: 0 }}
                 >
                   <input
                     type="text"
@@ -1522,6 +1546,7 @@ const committedTitles: string[] = [];
                     style={{
                       ...inputStyle,
                       flex: 1,
+                      minWidth: 0,
                     }}
                   />
                   <button
@@ -1535,6 +1560,7 @@ const committedTitles: string[] = [];
                       padding: '0.55rem 1rem',
                       fontWeight: 600,
                       cursor: 'pointer',
+                      flexShrink: 0,
                     }}
                   >
                     {isQuickSearching ? '...' : 'Search'}
