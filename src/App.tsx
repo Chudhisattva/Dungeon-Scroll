@@ -224,6 +224,14 @@ export default function App() {
     'Points of Interest': false,
   });
 
+// Custom campaign categories (persisted per campaign in localStorage)
+  const [customCategories, setCustomCategories] = useState<
+    { name: string; hint?: string }[]
+  >([]);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryHint, setNewCategoryHint] = useState('');
+
   // Wiki Scribe quick lookup state
   const [quickQuery, setQuickQuery] = useState('');
   const [quickSnapshot, setQuickSnapshot] = useState('');
@@ -328,6 +336,30 @@ const normalizeWikiCategory = (rawCategory?: string): WikiCategory => {
   return map[key] || 'Overworld/Lore';
 };
 
+const resolveExtractedCategory = (
+  rawCategory: string | undefined,
+  activeCustom: { name: string; hint?: string }[]
+): string => {
+  const cleaned = (rawCategory || '').trim();
+  if (!cleaned) return 'Overworld/Lore';
+
+  const lower = cleaned.toLowerCase();
+  const singular =
+    lower.endsWith('s') && lower.length > 3 ? lower.slice(0, -1) : lower;
+
+  for (const item of activeCustom) {
+    const cLower = item.name.trim().toLowerCase();
+    const cSingular =
+      cLower.endsWith('s') && cLower.length > 3 ? cLower.slice(0, -1) : cLower;
+
+    if (lower === cLower || singular === cLower || lower === cSingular) {
+      return item.name.trim();
+    }
+  }
+
+  return normalizeWikiCategory(cleaned);
+};
+
 const handleCommitLoreToWiki = async (rawLoreText: string) => {
   const trimmedKey = settings.apiKey.trim();
   const trimmedModel = settings.model.trim() || 'gemini-3.5-flash';
@@ -340,6 +372,20 @@ if (!currentCampaign || currentCampaign.id === undefined) {
   setStatusBanner('Select or create a campaign first before committing lore.');
   return;
 }
+
+const allowedCategoriesPrompt = [
+    ...CATEGORIES.map((c) => `"${c}"`),
+    ...customCategories.map((c) => `"${c.name}"`),
+  ].join(', ');
+
+  const customCategoryHintsPrompt = customCategories
+    .map((c) =>
+      c.hint
+        ? `  * Use "${c.name}" for ${c.hint}.`
+        : `  * Use "${c.name}" when it fits this campaign category.`
+    )
+    .join('\n');
+
 const campaignId: number = currentCampaign.id;
 
   if (!trimmedKey) {
@@ -364,11 +410,12 @@ CRITICAL ACCURACY RULES:
 
 For EACH page:
 - "title": Use the clear canonical name from the notes (e.g., "Shadowspire", "Tatiana", "Buried Treasure").
-- "category": Choose the single best fit from: "Overworld/Lore", "Locations", "Factions", "NPCs", "Monsters", "Characters", "Points of Interest".
+- "category": Choose the single best fit from: ${allowedCategoriesPrompt}.
   * Use "Locations" for settlements, regions, or established places.
   * Use "Points of Interest" for specific sites, landmarks, caches, ruins, or rumored spots (such as buried treasure in the woods).
   * Use "NPCs" for non-player characters and "Characters" for player characters.
   * Use "Overworld/Lore" only for broader world history, rules, or setting-wide lore mentioned in the notes.
+${customCategoryHintsPrompt ? `${customCategoryHintsPrompt}\n` : ''}
 - "summary": 1 concise sentence strictly summarizing what the notes say about it.
 - "body": Short, clean Markdown containing only facts from the notes (use [[Page Title]] for crosslinks to other extracted pages).
 - "tags": 1-3 short lowercase tags without "#" symbols.
@@ -459,7 +506,10 @@ const committedTitles: string[] = [];
         committedTitles.push(title);
       } else {
         const now = Date.now();
-        const normalizedCat = normalizeWikiCategory(item.category);
+        const normalizedCat = resolveExtractedCategory(
+          item.category,
+          customCategories
+        ) as WikiCategory;
         const newId = await db.pages.add({
           campaignId,
           title,
@@ -510,7 +560,7 @@ const committedTitles: string[] = [];
         setIsIndexing(false);
       }
     }
-
+    
     setStatusBanner(
       `Committed ${committedTitles.length} page(s): ${committedTitles.join(', ')}.`
     );
@@ -570,6 +620,56 @@ const committedTitles: string[] = [];
   }
 };
 
+
+    const customStorageKey = (campaignId: number) =>
+    `dungeon-scroll-custom-cats-${campaignId}`;
+
+  function loadCustomCategories(campaignId: number) {
+    try {
+      const raw = localStorage.getItem(customStorageKey(campaignId));
+      const parsed = raw ? JSON.parse(raw) : [];
+      setCustomCategories(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setCustomCategories([]);
+    }
+  }
+
+  function handleAddCustomCategory(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeCampaignId) return;
+    const cleanName = newCategoryName.trim();
+    const cleanHint = newCategoryHint.trim();
+    if (!cleanName) return;
+
+    const existsAlready = [
+      ...CATEGORIES.map((c) => c.toLowerCase()),
+      ...customCategories.map((c) => c.name.toLowerCase()),
+    ].includes(cleanName.toLowerCase());
+
+    if (existsAlready) {
+      setStatusBanner(`Category "${cleanName}" already exists.`);
+      return;
+    }
+
+    const updated = [
+      ...customCategories,
+      { name: cleanName, ...(cleanHint ? { hint: cleanHint } : {}) },
+    ];
+    setCustomCategories(updated);
+    localStorage.setItem(customStorageKey(activeCampaignId), JSON.stringify(updated));
+    setExpandedCategories((prev) => ({ ...prev, [cleanName]: true }));
+    setNewCategoryName('');
+    setNewCategoryHint('');
+    setIsAddingCategory(false);
+    setStatusBanner(`Added custom category "${cleanName}".`);
+  }
+
+  const allCategories: string[] = [
+    ...CATEGORIES,
+    ...customCategories.map((c) => c.name),
+  ];
+
+
   const activeCampaign =
     campaigns.find((c) => c.id === activeCampaignId) ?? null;
 
@@ -612,6 +712,7 @@ const committedTitles: string[] = [];
     setQuickSnapshot('');
     setQuickMatches([]);
     setActiveView('scribe');
+    loadCustomCategories(campaign.id);
     await loadCampaignData(campaign.id);
     setScreen('workspace');
   }
@@ -1489,50 +1590,106 @@ const committedTitles: string[] = [];
           )}
 
           {activeView === 'scribe' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <section
-                style={{
-                  backgroundColor: THEME.surface,
-                  border: `1px solid ${THEME.border}`,
-                  borderRadius: '10px',
-                  padding: '1rem',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '0.5rem',
-                    gap: '0.5rem',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <strong
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingCategory((prev) => !prev)}
+                      style={{
+                        backgroundColor: THEME.surfaceInset,
+                        color: THEME.link,
+                        border: `1px solid ${THEME.border}`,
+                        borderRadius: '6px',
+                        padding: '0.35rem 0.7rem',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + Category
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startNewPage()}
+                      style={{
+                        backgroundColor: THEME.primaryBtn,
+                        color: '#fffbeb',
+                        border: `1px solid ${THEME.accent}`,
+                        borderRadius: '6px',
+                        padding: '0.35rem 0.75rem',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      + New Entry
+                    </button>
+                  </div>
+                )}
+
+                {isAddingCategory ? (
+                  <div
                     style={{
-                      fontFamily: 'Georgia, "Times New Roman", serif',
-                      fontSize: '1rem',
+                      marginBottom: '0.75rem',
+                      padding: '0.7rem',
+                      borderRadius: '8px',
+                      backgroundColor: THEME.surfaceInset,
+                      border: `1px solid ${THEME.borderSubtle}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.5rem',
                     }}
                   >
-                    Quick Scribe Lookup
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => startNewPage()}
-                    style={{
-                      backgroundColor: THEME.primaryBtn,
-                      color: '#fffbeb',
-                      border: `1px solid ${THEME.accent}`,
-                      borderRadius: '6px',
-                      padding: '0.35rem 0.75rem',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    + New Entry
-                  </button>
-                </div>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        placeholder="Category name (e.g., Airships)"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        style={{ ...inputStyle, flex: '1 1 180px', minWidth: 0 }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Optional AI hint (e.g., Skyships and galleons)"
+                        value={newCategoryHint}
+                        onChange={(e) => setNewCategoryHint(e.target.value)}
+                        style={{ ...inputStyle, flex: '2 1 220px', minWidth: 0 }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddingCategory(false)}
+                        style={{
+                          backgroundColor: THEME.surfaceElevated,
+                          color: THEME.textMuted,
+                          border: `1px solid ${THEME.border}`,
+                          borderRadius: '6px',
+                          padding: '0.3rem 0.65rem',
+                          fontSize: '0.8rem',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleAddCustomCategory}
+                        style={{
+                          backgroundColor: THEME.saveBtn,
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '0.3rem 0.75rem',
+                          fontSize: '0.8rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Save Category
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
 
                 <form
                   onSubmit={handleQuickScribeSubmit}
@@ -1565,7 +1722,7 @@ const committedTitles: string[] = [];
                   >
                     {isQuickSearching ? '...' : 'Search'}
                   </button>
-                </form>
+</form>
 
                 {(quickSnapshot || quickMatches.length > 0) && (
                   <div
@@ -1633,13 +1790,13 @@ const committedTitles: string[] = [];
                             cursor: 'pointer',
                           }}
                         >
-                          + Create "{quickQuery.trim()}"
+                          + Create &ldquo;{quickQuery.trim()}&rdquo;
                         </button>
                       )
                     )}
                   </div>
                 )}
-              </section>
+            
 
               {isEditing ? (
                 <form
@@ -1977,9 +2134,9 @@ const committedTitles: string[] = [];
                 </article>
               ) : (
                 <section style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  {CATEGORIES.map((cat) => {
+                  {allCategories.map((cat) => {
                     const catPages = pages.filter((p) => p.category === cat);
-                    const isOpen = expandedCategories[cat];
+                    const isOpen = expandedCategories[cat as WikiCategory];
                     return (
                       <div
                         key={cat}
@@ -2000,7 +2157,7 @@ const committedTitles: string[] = [];
                         >
                           <button
                             type="button"
-                            onClick={() => toggleCategory(cat)}
+                            onClick={() => toggleCategory(cat as WikiCategory)}
                             style={{
                               background: 'none',
                               border: 'none',
@@ -2033,7 +2190,7 @@ const committedTitles: string[] = [];
 
                           <button
                             type="button"
-                            onClick={() => startNewPage('', cat)}
+                            onClick={() => startNewPage('', cat as WikiCategory)}
                             style={{
                               backgroundColor: THEME.surfaceInset,
                               border: `1px solid ${THEME.border}`,
@@ -2106,8 +2263,8 @@ const committedTitles: string[] = [];
                   })}
                 </section>
               )}
-            </div>
-          )}
+            
+          
 
           {activeView === 'scholar' && (
             <section
@@ -2597,6 +2754,7 @@ const committedTitles: string[] = [];
               </div>
             </section>
           )}
+          
         </main>
       </div>
     </div>
