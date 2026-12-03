@@ -1590,41 +1590,42 @@ const committedTitles: string[] = [];
           )}
 
           {activeView === 'scribe' && (
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddingCategory((prev) => !prev)}
-                      style={{
-                        backgroundColor: THEME.surfaceInset,
-                        color: THEME.link,
-                        border: `1px solid ${THEME.border}`,
-                        borderRadius: '6px',
-                        padding: '0.35rem 0.7rem',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      + Category
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => startNewPage()}
-                      style={{
-                        backgroundColor: THEME.primaryBtn,
-                        color: '#fffbeb',
-                        border: `1px solid ${THEME.accent}`,
-                        borderRadius: '6px',
-                        padding: '0.35rem 0.75rem',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      + New Entry
-                    </button>
-                  </div>
-                )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsAddingCategory((prev) => !prev)}
+                  style={{
+                    backgroundColor: THEME.surfaceInset,
+                    color: THEME.link,
+                    border: `1px solid ${THEME.border}`,
+                    borderRadius: '6px',
+                    padding: '0.35rem 0.7rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Category
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startNewPage()}
+                  style={{
+                    backgroundColor: THEME.primaryBtn,
+                    color: '#fffbeb',
+                    border: `1px solid ${THEME.accent}`,
+                    borderRadius: '6px',
+                    padding: '0.35rem 0.75rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  + New Entry
+                </button>
+              </div>
+              
 
                 {isAddingCategory ? (
                   <div
@@ -2263,8 +2264,8 @@ const committedTitles: string[] = [];
                   })}
                 </section>
               )}
-            
-          
+    </div>
+  )}
 
           {activeView === 'scholar' && (
             <section
