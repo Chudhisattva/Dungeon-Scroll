@@ -364,6 +364,27 @@ const resolveExtractedCategory = (
   return normalizeWikiCategory(cleaned);
 };
 
+const resolveExtractedCategories = (
+  item: { category?: string; categories?: string[] },
+  activeCustom: { name: string; hint?: string }[]
+): WikiCategory[] => {
+  const rawList: string[] = [];
+
+  if (Array.isArray(item.categories)) {
+    rawList.push(...item.categories);
+  }
+  if (typeof item.category === 'string' && item.category.trim()) {
+    rawList.push(item.category);
+  }
+
+  const resolved = rawList
+    .map((entry) => resolveExtractedCategory(entry, activeCustom))
+    .filter(Boolean) as WikiCategory[];
+
+  const unique = Array.from(new Set(resolved));
+  return unique.length > 0 ? unique : ['Overworld/Lore'];
+};
+
 const handleCommitLoreToWiki = async (rawLoreText: string) => {
   const trimmedKey = settings.apiKey.trim();
   const trimmedModel = settings.model.trim() || 'gemini-3.5-flash';
@@ -414,7 +435,7 @@ CRITICAL ACCURACY RULES:
 
 For EACH page:
 - "title": Use the clear canonical name from the notes (e.g., "Shadowspire", "Tatiana", "Buried Treasure").
-- "category": Choose the single best fit from: ${allowedCategoriesPrompt}.
+- "categories": Array of 1 to 3 best-fitting categories from: ${allowedCategoriesPrompt}. Include every category that clearly applies.
   * Use "Locations" for settlements, regions, or established places.
   * Use "Points of Interest" for specific sites, landmarks, caches, ruins, or rumored spots (such as buried treasure in the woods).
   * Use "NPCs" for non-player characters and "Characters" for player characters.
@@ -485,13 +506,27 @@ const committedTitles: string[] = [];
         ? item.tags.map((t) => String(t).trim()).filter(Boolean)
         : [];
       const nextLinks = extractWikiLinks(`${nextSummary}\n${nextBody}`);
+      const resolvedCats = resolveExtractedCategories(item, customCategories);
 
       if (existing?.id) {
         const mergedTags = Array.from(
           new Set([...(existing.tags || []), ...nextTags])
         );
+        const existingCats = resolveExtractedCategories(
+          {
+            category: existing.category,
+            categories: existing.categories,
+          },
+          customCategories
+        );
+        const mergedCategories = Array.from(
+          new Set([...existingCats, ...resolvedCats])
+        );
+        const primaryCategory = mergedCategories[0] || existing.category;
+
         await db.pages.update(existing.id, {
-          category: normalizeWikiCategory(existing.category || item.category),
+          category: primaryCategory,
+          categories: mergedCategories,
           summary: existing.summary || nextSummary,
           body:
             existing.body && nextBody
@@ -510,14 +545,12 @@ const committedTitles: string[] = [];
         committedTitles.push(title);
       } else {
         const now = Date.now();
-        const normalizedCat = resolveExtractedCategory(
-          item.category,
-          customCategories
-        ) as WikiCategory;
+        const primaryCategory = resolvedCats[0];
         const newId = await db.pages.add({
           campaignId,
           title,
-          category: normalizedCat,
+          category: primaryCategory,
+          categories: resolvedCats,
           summary: nextSummary,
           body: nextBody,
           tags: nextTags,
@@ -530,7 +563,8 @@ const committedTitles: string[] = [];
           id: newId,
           campaignId,
           title,
-          category: normalizedCat,
+          category: primaryCategory,
+          categories: resolvedCats,
           summary: nextSummary,
           body: nextBody,
           tags: nextTags,
@@ -983,10 +1017,18 @@ if (existsAlready) {
     return parts.map((part, idx) => {
       const match = part.match(/^\[\[([^\]]+)\]\]$/);
       if (!match) return <span key={idx}>{part}</span>;
-      const [rawTarget, display] = match[1].split('|').map((s) => s.trim());
-      const exists = pages.some(
-        (p) => p.title.toLowerCase() === rawTarget.toLowerCase()
-      );
+    const [rawTarget, display] = match[1].split('|').map((s) => s.trim());
+
+    if (
+      selectedPage &&
+      rawTarget.toLowerCase() === selectedPage.title.toLowerCase()
+    ) {
+      return <span key={idx}>{display || rawTarget}</span>;
+    }
+
+    const exists = pages.some(
+      (p) => p.title.toLowerCase() === rawTarget.toLowerCase()
+    );
       return (
         <button
           key={idx}
@@ -2247,7 +2289,13 @@ if (existsAlready) {
               ) : (
                 <section style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                   {allCategories.map((cat) => {
-                    const catPages = pages.filter((p) => p.category === cat);
+                    const catPages = pages.filter((p) => {
+  const pageCats =
+    Array.isArray(p.categories) && p.categories.length > 0
+      ? p.categories
+      : [p.category];
+  return pageCats.includes(cat as WikiCategory);
+});
                     const isOpen = expandedCategories[cat as WikiCategory];
                     return (
                       <div
