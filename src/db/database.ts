@@ -21,6 +21,7 @@ export interface WikiPage {
   campaignId: number;
   title: string;
   category: WikiCategory;
+  categories?: WikiCategory[];
   summary: string;
   body: string;
   tags: string[];
