@@ -2514,7 +2514,7 @@ if (existsAlready) {
         type="text"
         value={editCategoryHint}
         onChange={(e) => setEditCategoryHint(e.target.value)}
-        placeholder="Optional AI linking hint"
+        placeholder="Keywords for AI linking (optional)"
         style={{
           ...inputStyle,
           flex: '1 1 180px',
