@@ -735,14 +735,18 @@ async function handleDeleteCategory(catName: string) {
   
 
   function loadCustomCategories(campaignId: number) {
-    try {
-      const raw = localStorage.getItem(customStorageKey(campaignId));
-      const parsed = raw ? JSON.parse(raw) : [];
-      setCustomCategories(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      setCustomCategories([]);
+  try {
+    const raw = localStorage.getItem(customStorageKey(campaignId));
+    if (raw === null) {
+      setCustomCategories(CATEGORIES.map((name) => ({ name })));
+      return;
     }
+    const parsed = JSON.parse(raw);
+    setCustomCategories(Array.isArray(parsed) ? parsed : []);
+  } catch {
+    setCustomCategories(CATEGORIES.map((name) => ({ name })));
   }
+}
 
   function handleAddCustomCategory(e: React.FormEvent) {
     e.preventDefault();
@@ -774,10 +778,7 @@ async function handleDeleteCategory(catName: string) {
     setStatusBanner(`Added custom category "${cleanName}".`);
   }
 
-  const allCategories: string[] = [
-    ...CATEGORIES,
-    ...customCategories.map((c) => c.name),
-  ];
+  const allCategories: string[] = customCategories.map((c) => c.name);
 
 
   const activeCampaign =
