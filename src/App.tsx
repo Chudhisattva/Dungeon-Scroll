@@ -231,6 +231,10 @@ export default function App() {
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryHint, setNewCategoryHint] = useState('');
+  const [editingCategoryName, setEditingCategoryName] = useState<string | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+  const [editCategoryHint, setEditCategoryHint] = useState('');
+
 
   // Wiki Scribe quick lookup state
   const [quickQuery, setQuickQuery] = useState('');
@@ -623,6 +627,115 @@ const committedTitles: string[] = [];
 
     const customStorageKey = (campaignId: number) =>
     `dungeon-scroll-custom-cats-${campaignId}`;
+
+function handleStartEditCategory(catName: string) {
+  const foundCustom = customCategories.find((c) => c.name === catName);
+  setIsAddingCategory(false);
+  setEditingCategoryName(catName);
+  setEditCategoryName(foundCustom ? foundCustom.name : catName);
+  setEditCategoryHint(foundCustom?.hint ?? '');
+}
+
+async function handleSaveEditedCategory(e: React.FormEvent) {
+  e.preventDefault();
+  if (!activeCampaignId || !editingCategoryName) return;
+
+  const nextName = editCategoryName.trim();
+  const nextHint = editCategoryHint.trim();
+  if (!nextName) return;
+
+  const isBuiltIn = (CATEGORIES as string[]).includes(editingCategoryName);
+
+  if (isBuiltIn) {
+    // Built-in categories keep their canonical name; store/update an optional hint entry if needed
+    const withoutExisting = customCategories.filter(
+      (c) => c.name.toLowerCase() !== editingCategoryName.toLowerCase()
+    );
+    const updated = nextHint
+      ? [...withoutExisting, { name: editingCategoryName, hint: nextHint }]
+      : withoutExisting;
+    setCustomCategories(updated);
+    localStorage.setItem(customStorageKey(activeCampaignId), JSON.stringify(updated));
+    setEditingCategoryName(null);
+    setStatusBanner(`Updated linking hint for "${editingCategoryName}".`);
+    return;
+  }
+
+  const nameConflict = allCategories.some(
+    (c) =>
+      c.toLowerCase() === nextName.toLowerCase() &&
+      c.toLowerCase() !== editingCategoryName.toLowerCase()
+  );
+  if (nameConflict) {
+    setStatusBanner(`Category "${nextName}" already exists.`);
+    return;
+  }
+
+  const updatedCustom = customCategories.map((c) =>
+    c.name === editingCategoryName
+      ? { name: nextName, ...(nextHint ? { hint: nextHint } : {}) }
+      : c
+  );
+
+  if (nextName !== editingCategoryName) {
+    const affectedPages = pages.filter((p) => p.category === editingCategoryName);
+    for (const page of affectedPages) {
+      if (page.id) {
+        await db.pages.update(page.id, {
+          category: nextName as WikiCategory,
+          updatedAt: Date.now(),
+        });
+      }
+    }
+    setExpandedCategories((prev) => {
+      const next = { ...prev, [nextName]: prev[editingCategoryName as WikiCategory] ?? true };
+      delete next[editingCategoryName as WikiCategory];
+      return next;
+    });
+    await loadCampaignData(activeCampaignId);
+  }
+
+  setCustomCategories(updatedCustom);
+  localStorage.setItem(customStorageKey(activeCampaignId), JSON.stringify(updatedCustom));
+  setEditingCategoryName(null);
+  setStatusBanner(`Updated category "${nextName}".`);
+}
+
+async function handleDeleteCustomCategory(catName: string) {
+  if (!activeCampaignId) return;
+  const isBuiltIn = (CATEGORIES as string[]).includes(catName);
+  if (isBuiltIn) {
+    setStatusBanner(`Built-in category "${catName}" cannot be deleted.`);
+    return;
+  }
+
+  const affectedPages = pages.filter((p) => p.category === catName);
+  const confirmMsg =
+    affectedPages.length > 0
+      ? `Delete custom category "${catName}"? ${affectedPages.length} scroll(s) will be moved to "Overworld/Lore".`
+      : `Delete custom category "${catName}"?`;
+
+  if (!window.confirm(confirmMsg)) return;
+
+  for (const page of affectedPages) {
+    if (page.id) {
+      await db.pages.update(page.id, {
+        category: 'Overworld/Lore',
+        updatedAt: Date.now(),
+      });
+    }
+  }
+
+  const updatedCustom = customCategories.filter((c) => c.name !== catName);
+  setCustomCategories(updatedCustom);
+  localStorage.setItem(customStorageKey(activeCampaignId), JSON.stringify(updatedCustom));
+  if (editingCategoryName === catName) {
+    setEditingCategoryName(null);
+  }
+  await loadCampaignData(activeCampaignId);
+  setStatusBanner(`Deleted category "${catName}".`);
+}
+  
 
   function loadCustomCategories(campaignId: number) {
     try {
@@ -1624,6 +1737,7 @@ const committedTitles: string[] = [];
                 >
                   + New Entry
                 </button>
+                
               </div>
               
 
@@ -2189,22 +2303,137 @@ const committedTitles: string[] = [];
                             </span>
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => startNewPage('', cat as WikiCategory)}
-                            style={{
-                              backgroundColor: THEME.surfaceInset,
-                              border: `1px solid ${THEME.border}`,
-                              color: THEME.textMuted,
-                              borderRadius: '5px',
-                              padding: '0.2rem 0.55rem',
-                              fontSize: '0.78rem',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            + Add
-                          </button>
-                        </div>
+                          <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+  <button
+    type="button"
+    onClick={() => startNewPage('', normalizeCategory(cat))}
+    style={{
+      backgroundColor: THEME.surfaceInset,
+      border: `1px solid ${THEME.border}`,
+      color: THEME.textMuted,
+      borderRadius: '5px',
+      padding: '0.2rem 0.55rem',
+      fontSize: '0.78rem',
+      cursor: 'pointer',
+    }}
+  >
+    + Add
+  </button>
+
+  <button
+    type="button"
+    onClick={() => handleStartEditCategory(cat)}
+    style={{
+      backgroundColor: THEME.surfaceInset,
+      border: `1px solid ${THEME.border}`,
+      color: THEME.link,
+      borderRadius: '5px',
+      padding: '0.2rem 0.55rem',
+      fontSize: '0.78rem',
+      cursor: 'pointer',
+    }}
+  >
+    Edit
+  </button>
+
+  <button
+    type="button"
+    disabled={(CATEGORIES as string[]).includes(cat)}
+    onClick={() => handleDeleteCustomCategory(cat)}
+    title={
+      (CATEGORIES as string[]).includes(cat)
+        ? 'Built-in categories cannot be deleted'
+        : `Delete ${cat}`
+    }
+    style={{
+      backgroundColor: THEME.dangerBtn,
+      border: `1px solid ${THEME.borderSubtle}`,
+      color: THEME.dangerText,
+      borderRadius: '5px',
+      padding: '0.2rem 0.55rem',
+      fontSize: '0.78rem',
+      cursor: (CATEGORIES as string[]).includes(cat) ? 'not-allowed' : 'pointer',
+      opacity: (CATEGORIES as string[]).includes(cat) ? 0.45 : 1,
+    }}
+  >
+    Delete
+  </button>
+</div>
+</div>
+
+{editingCategoryName === cat && (
+  <form
+    onSubmit={handleSaveEditedCategory}
+    style={{
+      borderTop: `1px solid ${THEME.borderSubtle}`,
+      backgroundColor: THEME.surfaceInset,
+      padding: '0.6rem 0.9rem',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '0.45rem',
+    }}
+  >
+    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+      <input
+        type="text"
+        value={editCategoryName}
+        disabled={(CATEGORIES as string[]).includes(cat)}
+        onChange={(e) => setEditCategoryName(e.target.value)}
+        placeholder="Category name"
+        style={{
+          ...inputStyle,
+          flex: '1 1 160px',
+          minWidth: 0,
+          opacity: (CATEGORIES as string[]).includes(cat) ? 0.65 : 1,
+        }}
+      />
+      <input
+        type="text"
+        value={editCategoryHint}
+        onChange={(e) => setEditCategoryHint(e.target.value)}
+        placeholder="Optional AI linking hint"
+        style={{
+          ...inputStyle,
+          flex: '1 1 180px',
+          minWidth: 0,
+        }}
+      />
+    </div>
+
+    <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'flex-end' }}>
+      <button
+        type="button"
+        onClick={() => setEditingCategoryName(null)}
+        style={{
+          backgroundColor: THEME.surfaceElevated,
+          color: THEME.textMuted,
+          border: `1px solid ${THEME.border}`,
+          borderRadius: '6px',
+          padding: '0.28rem 0.65rem',
+          fontSize: '0.78rem',
+          cursor: 'pointer',
+        }}
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        style={{
+          backgroundColor: THEME.saveBtn,
+          color: '#fff',
+          border: 'none',
+          borderRadius: '6px',
+          padding: '0.28rem 0.75rem',
+          fontSize: '0.78rem',
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        Save
+      </button>
+    </div>
+  </form>
+)}
 
                         {isOpen && (
                           <div
@@ -2257,12 +2486,12 @@ const committedTitles: string[] = [];
                                 </button>
                               ))
                             )}
-                          </div>
+                          </div>                    
                         )}
                       </div>
                     );
-                  })}
-                </section>
+                  })}                                  
+                  </section>
               )}
     </div>
   )}
