@@ -2709,19 +2709,36 @@ if (existsAlready) {
 
               <form
                 onSubmit={handleScholarSend}
-                style={{ display: 'flex', gap: '0.6rem' }}
-              >
-                <input
-                  type="text"
-                  placeholder="Brainstorm a plot twist, ask about campaign lore, or share notes..."
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  style={{
-                    ...inputStyle,
-                    flex: 1,
-                    backgroundColor: THEME.surface,
-                  }}
-                />
+                style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-end' }}
+            >
+              <textarea
+                rows={1}
+                placeholder="Brainstorm a plot twist, ask about campaign lore, or share notes..."
+                value={chatInput}
+                onChange={(e) => {
+                  setChatInput(e.target.value);
+                  e.target.style.height = 'auto';
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    e.currentTarget.style.height = 'auto';
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                style={{
+                  ...inputStyle,
+                  flex: 1,
+                  minWidth: 0,
+                  backgroundColor: THEME.surface,
+                  resize: 'none',
+                  overflowY: 'auto',
+                  lineHeight: 1.45,
+                  fontFamily: 'inherit',
+                  maxHeight: '180px',
+                }}
+              />
                 <button
                   type="submit"
                   disabled={isChatting}
