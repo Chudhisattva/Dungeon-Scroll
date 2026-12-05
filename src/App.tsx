@@ -640,68 +640,65 @@ async function handleSaveEditedCategory(e: React.FormEvent) {
   e.preventDefault();
   if (!activeCampaignId || !editingCategoryName) return;
 
+  const oldName = editingCategoryName;
   const nextName = editCategoryName.trim();
   const nextHint = editCategoryHint.trim();
   if (!nextName) return;
 
-  const isBuiltIn = (CATEGORIES as string[]).includes(editingCategoryName);
-
-  if (isBuiltIn) {
-    // Built-in categories keep their canonical name; store/update an optional hint entry if needed
-    const withoutExisting = customCategories.filter(
-      (c) => c.name.toLowerCase() !== editingCategoryName.toLowerCase()
-    );
-    const updated = nextHint
-      ? [...withoutExisting, { name: editingCategoryName, hint: nextHint }]
-      : withoutExisting;
-    setCustomCategories(updated);
-    localStorage.setItem(customStorageKey(activeCampaignId), JSON.stringify(updated));
-    setEditingCategoryName(null);
-    setStatusBanner(`Updated linking hint for "${editingCategoryName}".`);
-    return;
-  }
-
   const nameConflict = allCategories.some(
     (c) =>
       c.toLowerCase() === nextName.toLowerCase() &&
-      c.toLowerCase() !== editingCategoryName.toLowerCase()
+      c.toLowerCase() !== oldName.toLowerCase()
   );
   if (nameConflict) {
     setStatusBanner(`Category "${nextName}" already exists.`);
     return;
   }
 
-  const updatedCustom = customCategories.map((c) =>
-    c.name === editingCategoryName
-      ? { name: nextName, ...(nextHint ? { hint: nextHint } : {}) }
-      : c
+  const baseList =
+    customCategories.length > 0
+      ? customCategories
+      : allCategories.map((name) => ({ name }));
+
+  const hasEntry = baseList.some((c) => c.name === oldName);
+  const updatedList = hasEntry
+    ? baseList.map((c) =>
+        c.name === oldName
+          ? {
+              name: nextName,
+              ...(nextHint ? { hint: nextHint } : {}),
+            }
+          : c
+      )
+    : [
+        ...baseList,
+        {
+          name: nextName,
+          ...(nextHint ? { hint: nextHint } : {}),
+        },
+      ];
+
+  setCustomCategories(updatedList);
+  localStorage.setItem(
+    customStorageKey(activeCampaignId),
+    JSON.stringify(updatedList)
   );
 
-  if (nextName !== editingCategoryName) {
-    const affectedPages = pages.filter((p) => p.category === editingCategoryName);
-    for (const page of affectedPages) {
-      if (page.id) {
-        await db.pages.update(page.id, {
-          category: nextName as WikiCategory,
-          updatedAt: Date.now(),
-        });
-      }
-    }
-    setExpandedCategories((prev) => {
-      const next = { ...prev, [nextName]: prev[editingCategoryName as WikiCategory] ?? true };
-      delete next[editingCategoryName as WikiCategory];
-      return next;
-    });
-    await loadCampaignData(activeCampaignId);
+  if (nextName !== oldName) {
+    await db.pages
+  .where({ campaignId: activeCampaignId, category: oldName })
+  .modify({ category: nextName as WikiCategory });
   }
 
-  setCustomCategories(updatedCustom);
-  localStorage.setItem(customStorageKey(activeCampaignId), JSON.stringify(updatedCustom));
   setEditingCategoryName(null);
-  setStatusBanner(`Updated category "${nextName}".`);
+  setStatusBanner(
+    nextName !== oldName
+      ? `Renamed category "${oldName}" to "${nextName}".`
+      : `Updated category "${nextName}".`
+  );
 }
 
-async function handleDeleteCustomCategory(catName: string) {
+async function handleDeleteCategory(catName: string) {
   if (!activeCampaignId) return;
   const isBuiltIn = (CATEGORIES as string[]).includes(catName);
   if (isBuiltIn) {
@@ -2337,27 +2334,21 @@ async function handleDeleteCustomCategory(catName: string) {
   </button>
 
   <button
-    type="button"
-    disabled={(CATEGORIES as string[]).includes(cat)}
-    onClick={() => handleDeleteCustomCategory(cat)}
-    title={
-      (CATEGORIES as string[]).includes(cat)
-        ? 'Built-in categories cannot be deleted'
-        : `Delete ${cat}`
-    }
-    style={{
-      backgroundColor: THEME.dangerBtn,
-      border: `1px solid ${THEME.borderSubtle}`,
-      color: THEME.dangerText,
-      borderRadius: '5px',
-      padding: '0.2rem 0.55rem',
-      fontSize: '0.78rem',
-      cursor: (CATEGORIES as string[]).includes(cat) ? 'not-allowed' : 'pointer',
-      opacity: (CATEGORIES as string[]).includes(cat) ? 0.45 : 1,
-    }}
-  >
-    Delete
-  </button>
+  type="button"
+  onClick={() => handleDeleteCategory(cat)}
+  title={`Delete ${cat}`}
+  style={{
+    backgroundColor: THEME.dangerBtn,
+    border: `1px solid ${THEME.borderSubtle}`,
+    color: THEME.dangerText,
+    borderRadius: '5px',
+    padding: '0.2rem 0.55rem',
+    fontSize: '0.78rem',
+    cursor: 'pointer',
+  }}
+>
+  Delete
+</button>
 </div>
 </div>
 
@@ -2375,18 +2366,16 @@ async function handleDeleteCustomCategory(catName: string) {
   >
     <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
       <input
-        type="text"
-        value={editCategoryName}
-        disabled={(CATEGORIES as string[]).includes(cat)}
-        onChange={(e) => setEditCategoryName(e.target.value)}
-        placeholder="Category name"
-        style={{
-          ...inputStyle,
-          flex: '1 1 160px',
-          minWidth: 0,
-          opacity: (CATEGORIES as string[]).includes(cat) ? 0.65 : 1,
-        }}
-      />
+  type="text"
+  value={editCategoryName}
+  onChange={(e) => setEditCategoryName(e.target.value)}
+  placeholder="Category name"
+  style={{
+    ...inputStyle,
+    flex: '1 1 160px',
+    minWidth: 0,
+  }}
+/>
       <input
         type="text"
         value={editCategoryHint}
