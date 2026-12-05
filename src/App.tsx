@@ -755,15 +755,14 @@ async function handleDeleteCategory(catName: string) {
     const cleanHint = newCategoryHint.trim();
     if (!cleanName) return;
 
-    const existsAlready = [
-      ...CATEGORIES.map((c) => c.toLowerCase()),
-      ...customCategories.map((c) => c.name.toLowerCase()),
-    ].includes(cleanName.toLowerCase());
+    const existsAlready = customCategories.some(
+  (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+);
 
-    if (existsAlready) {
-      setStatusBanner(`Category "${cleanName}" already exists.`);
-      return;
-    }
+if (existsAlready) {
+  setStatusBanner(`Category "${cleanName}" already exists.`);
+  return;
+}
 
     const updated = [
       ...customCategories,
