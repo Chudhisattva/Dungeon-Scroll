@@ -385,6 +385,62 @@ const resolveExtractedCategories = (
   return unique.length > 0 ? unique : ['Overworld/Lore'];
 };
 
+const findMatchingExistingPage = (
+  candidateTitle: string,
+  candidateCategories: WikiCategory[],
+  candidatePages: WikiPage[]
+): WikiPage | undefined => {
+  const normalizedTarget = candidateTitle.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!normalizedTarget) return undefined;
+
+  // 1. Exact title match
+  const exactMatch = candidatePages.find(
+    (p) => p.title.trim().toLowerCase().replace(/\s+/g, ' ') === normalizedTarget
+  );
+  if (exactMatch) return exactMatch;
+
+  // 2. Single-name <-> multi-word name match (e.g., "John" <-> "John Arbuckle")
+  const targetTokens = normalizedTarget.split(' ').filter(Boolean);
+  const candidateCatSet = new Set(candidateCategories);
+
+  const partialMatches = candidatePages.filter((page) => {
+    const existingNorm = page.title.trim().toLowerCase().replace(/\s+/g, ' ');
+    const existingTokens = existingNorm.split(' ').filter(Boolean);
+
+    // Only apply single-name matching when one side is a single token and the other has 2+ tokens
+    const isOneSingleWord =
+      (targetTokens.length === 1 && existingTokens.length >= 2) ||
+      (existingTokens.length === 1 && targetTokens.length >= 2);
+    if (!isOneSingleWord) return false;
+
+    const tokenOverlap =
+      targetTokens.length === 1
+        ? existingTokens[0] === targetTokens[0] || existingTokens.includes(targetTokens[0])
+        : targetTokens[0] === existingTokens[0] || targetTokens.includes(existingTokens[0]);
+    if (!tokenOverlap) return false;
+
+    const existingCats =
+      Array.isArray(page.categories) && page.categories.length > 0
+        ? page.categories
+        : [page.category];
+
+    const sharesCategory = existingCats.some((c) => candidateCatSet.has(c));
+    const characterCats = new Set<string>(['NPCs', 'Characters']);
+    const bothCharacterLike =
+      existingCats.some((c) => characterCats.has(c)) &&
+      candidateCategories.some((c) => characterCats.has(c));
+
+    return sharesCategory || bothCharacterLike;
+  });
+
+  // Avoid guessing if multiple distinct full names share the same first name
+  if (partialMatches.length === 1) {
+    return partialMatches[0];
+  }
+
+  return undefined;
+};
+
 const handleCommitLoreToWiki = async (rawLoreText: string) => {
   const trimmedKey = settings.apiKey.trim();
   const trimmedModel = settings.model.trim() || 'gemini-3.5-flash';
@@ -488,9 +544,6 @@ ${cleanedNotes}
       .equals(campaignId)
       .toArray();
 
-    const byTitle = new Map(
-      existingPages.map((page: any) => [String(page.title).toLowerCase(), page])
-    );
 
 const committedTitles: string[] = [];
     const createdPages: WikiPage[] = [];
@@ -499,18 +552,44 @@ const committedTitles: string[] = [];
       const title = (item.title || '').trim();
       if (!title) continue;
 
-      const existing = byTitle.get(title.toLowerCase());
       const nextBody = (item.body || item.summary || '').trim();
       const nextSummary = (item.summary || '').trim();
-      const nextTags = Array.isArray(item.tags)
-        ? item.tags.map((t) => String(t).trim()).filter(Boolean)
-        : [];
+      const nextTags = Array.from(
+        new Set(
+          Array.isArray(item.tags)
+            ? item.tags.map((t) => String(t).trim()).filter(Boolean)
+            : []
+        )
+      );
       const nextLinks = extractWikiLinks(`${nextSummary}\n${nextBody}`);
       const resolvedCats = resolveExtractedCategories(item, customCategories);
 
+      const existing = findMatchingExistingPage(
+        title,
+        resolvedCats,
+        existingPages
+      );
+
       if (existing?.id) {
+        const existingTitleTrimmed = existing.title.trim();
+        const incomingWords = title.split(/\s+/).length;
+        const existingWords = existingTitleTrimmed.split(/\s+/).length;
+
+        const canonicalTitle =
+          incomingWords > existingWords ? title : existingTitleTrimmed;
+        const secondaryNameTag =
+          canonicalTitle.toLowerCase() === title.toLowerCase()
+            ? existingTitleTrimmed.toLowerCase()
+            : title.toLowerCase();
+
         const mergedTags = Array.from(
-          new Set([...(existing.tags || []), ...nextTags])
+          new Set([
+            ...(existing.tags || []),
+            ...nextTags,
+            ...(secondaryNameTag !== canonicalTitle.toLowerCase()
+              ? [secondaryNameTag]
+              : []),
+          ])
         );
         const existingCats = resolveExtractedCategories(
           {
@@ -523,26 +602,32 @@ const committedTitles: string[] = [];
           new Set([...existingCats, ...resolvedCats])
         );
         const primaryCategory = mergedCategories[0] || existing.category;
+        const mergedBody =
+          existing.body && nextBody
+            ? `${existing.body}\n\n---\n\n${nextBody}`
+            : existing.body || nextBody;
+        const mergedSummary = existing.summary || nextSummary;
 
         await db.pages.update(existing.id, {
+          title: canonicalTitle,
           category: primaryCategory,
           categories: mergedCategories,
-          summary: existing.summary || nextSummary,
-          body:
-            existing.body && nextBody
-              ? `${existing.body}\n\n---\n\n${nextBody}`
-              : existing.body || nextBody,
+          summary: mergedSummary,
+          body: mergedBody,
           tags: mergedTags,
-          links: extractWikiLinks(
-            `${existing.summary || nextSummary}\n${
-              existing.body && nextBody
-                ? `${existing.body}\n\n---\n\n${nextBody}`
-                : existing.body || nextBody
-            }`
-          ),
+          links: extractWikiLinks(`${mergedSummary}\n${mergedBody}`),
           updatedAt: Date.now(),
         });
-        committedTitles.push(title);
+
+        // Keep existingPages in sync if another item in the same batch mentions the same person
+        existing.title = canonicalTitle;
+        existing.category = primaryCategory;
+        existing.categories = mergedCategories;
+        existing.summary = mergedSummary;
+        existing.body = mergedBody;
+        existing.tags = mergedTags;
+
+        committedTitles.push(canonicalTitle);
       } else {
         const now = Date.now();
         const primaryCategory = resolvedCats[0];
@@ -573,6 +658,7 @@ const committedTitles: string[] = [];
           updatedAt: now,
         };
 
+        existingPages.push(newPage);
         createdPages.push(newPage);
         committedTitles.push(title);
       }
