@@ -467,6 +467,8 @@ const allowedCategoriesPrompt = [
     )
     .join('\n');
 
+    
+
 const campaignId: number = currentCampaign.id;
 
   if (!trimmedKey) {
@@ -508,6 +510,18 @@ Lore notes:
 ${cleanedNotes}
 """`;
 
+const hintLines = Object.entries(entryHints)
+      .map(([, hint]) => (hint ? `  * Hint: ${hint}.` : ''))
+      .filter(Boolean)
+      .join('\n');
+
+    const promptWithHints = hintLines
+      ? prompt.replace(
+          '\n\nLore notes:\n',
+          `\n\nEntry hints for recognizing or linking existing scrolls:\n${hintLines}\n\nLore notes:\n`
+        )
+      : prompt;
+
   try {
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(trimmedModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`,
@@ -515,7 +529,7 @@ ${cleanedNotes}
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
+          contents: [{ parts: [{ text: promptWithHints }] }],
           generationConfig: {
             responseMimeType: 'application/json',
           },
@@ -542,8 +556,7 @@ ${cleanedNotes}
     const existingPages = await db.pages
       .where('campaignId')
       .equals(campaignId)
-      .toArray();
-
+      .toArray();    
 
 const committedTitles: string[] = [];
     const createdPages: WikiPage[] = [];
@@ -748,6 +761,40 @@ const committedTitles: string[] = [];
     const customStorageKey = (campaignId: number) =>
     `dungeon-scroll-custom-cats-${campaignId}`;
 
+const [aiHint, setAiHint] = useState('');
+  const [entryHints, setEntryHints] = useState<Record<string, string>>({});
+
+  const entryHintsStorageKey = (campaignId: number) =>
+    `dungeon-scroll-entry-hints-${campaignId}`;
+
+  function loadEntryHints(campaignId: number): Record<string, string> {
+    try {
+      const raw = localStorage.getItem(entryHintsStorageKey(campaignId));
+      const parsed = raw ? JSON.parse(raw) : {};
+      const clean =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, string>)
+          : {};
+      setEntryHints(clean);
+      return clean;
+    } catch {
+      setEntryHints({});
+      return {};
+    }
+  }
+
+  function persistEntryHints(
+    campaignId: number,
+    nextHints: Record<string, string>
+  ) {
+    setEntryHints(nextHints);
+    localStorage.setItem(
+      entryHintsStorageKey(campaignId),
+      JSON.stringify(nextHints)
+    );
+  }
+
+
 function handleStartEditCategory(catName: string) {
   const foundCustom = customCategories.find((c) => c.name === catName);
   setIsAddingCategory(false);
@@ -943,6 +990,8 @@ if (existsAlready) {
     setQuickMatches([]);
     setActiveView('scribe');
     loadCustomCategories(campaign.id);
+    loadCustomCategories(campaign.id);
+    loadEntryHints(campaign.id);
     await loadCampaignData(campaign.id);
     setScreen('workspace');
   }
@@ -1000,13 +1049,17 @@ if (existsAlready) {
     setExpandedCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
   }
 
-  function startNewPage(prefillTitle = '', prefillCategory: WikiCategory = 'NPCs') {
+  function startNewPage(
+    prefillTitle = '',
+    prefillCategory: WikiCategory = 'NPCs'
+  ) {
     setSelectedPageId(null);
     setTitle(prefillTitle);
     setCategory(prefillCategory);
     setSummary('');
     setBody('');
     setTagsInput('');
+    setAiHint('');
     setUnlinkedMentions([]);
     setIsEditing(true);
     setActiveView('scribe');
@@ -1019,6 +1072,8 @@ if (existsAlready) {
     setSummary(page.summary);
     setBody(page.body);
     setTagsInput(page.tags.join(', '));
+    const lookupKey = page.id ? String(page.id) : page.title;
+    setAiHint(entryHints[lookupKey] ?? '');
     setUnlinkedMentions([]);
     setIsEditing(true);
     setActiveView('scribe');
@@ -1076,6 +1131,18 @@ if (existsAlready) {
         updatedAt: now,
       };
       setSelectedPageId(newId);
+    }
+
+    const cleanHint = aiHint.trim();
+    const nextHints = { ...entryHints };
+    if (savedPage.id) {
+      delete nextHints[savedPage.title];
+      if (cleanHint) {
+        nextHints[String(savedPage.id)] = cleanHint;
+      } else {
+        delete nextHints[String(savedPage.id)];
+      }
+      persistEntryHints(activeCampaignId, nextHints);
     }
 
     await db.campaigns.update(activeCampaignId, { updatedAt: now });
@@ -2194,6 +2261,13 @@ if (existsAlready) {
                     placeholder="Tags (comma-separated)"
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
+                    style={inputStyle}
+                  />
+
+                  <input
+                    placeholder="Optional AI hint (e.g. just the first name)"
+                    value={aiHint}
+                    onChange={(e) => setAiHint(e.target.value)}
                     style={inputStyle}
                   />
 
