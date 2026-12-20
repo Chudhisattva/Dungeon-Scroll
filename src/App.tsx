@@ -968,6 +968,32 @@ if (existsAlready) {
     }
   }
 
+  async function handleDeleteCampaign(campaign: CampaignProfile) {
+    if (!campaign.id) return;
+    if (
+      !window.confirm(
+        `Delete campaign "${campaign.name}" and all of its wiki pages? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    await db.chunks.where('campaignId').equals(campaign.id).delete();
+    await db.pages.where('campaignId').equals(campaign.id).delete();
+    await db.campaigns.delete(campaign.id);
+    localStorage.removeItem(customStorageKey(campaign.id));
+
+    if (activeCampaignId === campaign.id) {
+      setActiveCampaignId(null);
+      setPages([]);
+      setChunkCount(0);
+      setSelectedPageId(null);
+      setPageHistory([]);
+    }
+
+    await loadCampaigns();
+  }
+
   const selectedPage = pages.find((p) => p.id === selectedPageId) ?? null;
 
   function toggleCategory(cat: WikiCategory) {
@@ -1567,36 +1593,64 @@ if (existsAlready) {
               </div>
 
               {campaigns.map((camp) => (
-                <button
+                <div
                   key={camp.id}
-                  type="button"
-                  onClick={() => handleSelectCampaign(camp)}
                   style={{
                     width: '100%',
                     display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    backgroundColor: THEME.surface,
-                    border: `1px solid ${THEME.border}`,
-                    borderRadius: '10px',
-                    padding: '0.85rem 1rem',
-                    color: THEME.text,
-                    cursor: 'pointer',
-                    backdropFilter: 'blur(4px)',
+                    alignItems: 'stretch',
+                    gap: '0.5rem',
                   }}
                 >
-                  <strong
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCampaign(camp)}
                     style={{
-                      fontFamily: 'Georgia, "Times New Roman", serif',
-                      fontSize: '1.05rem',
+                      flex: 1,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      backgroundColor: THEME.surface,
+                      border: `1px solid ${THEME.border}`,
+                      borderRadius: '10px',
+                      padding: '0.85rem 1rem',
+                      color: THEME.text,
+                      cursor: 'pointer',
+                      backdropFilter: 'blur(4px)',
                     }}
                   >
-                    {camp.name}
-                  </strong>
-                  <span style={{ fontSize: '0.85rem', color: THEME.link }}>
-                    Open →
-                  </span>
-                </button>
+                    <strong
+                      style={{
+                        fontFamily: 'Georgia, "Times New Roman", serif',
+                        fontSize: '1.05rem',
+                      }}
+                    >
+                      {camp.name}
+                    </strong>
+                    <span style={{ fontSize: '0.85rem', color: THEME.link }}>
+                      Open →
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCampaign(camp)}
+                    title={`Delete ${camp.name}`}
+                    style={{
+                      backgroundColor: THEME.dangerBtn,
+                      color: THEME.dangerText,
+                      border: `1px solid ${THEME.borderSubtle}`,
+                      borderRadius: '10px',
+                      padding: '0 0.9rem',
+                      fontSize: '0.85rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
               ))}
             </div>
           )}
