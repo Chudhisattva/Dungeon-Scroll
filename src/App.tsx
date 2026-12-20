@@ -1509,7 +1509,7 @@ if (existsAlready) {
                 autoFocus
                 required
                 type="text"
-                placeholder="Name your campaign (e.g., Curse of Oakhaven)..."
+                placeholder="Name your campaign..."
                 value={newCampaignName}
                 onChange={(e) => setNewCampaignName(e.target.value)}
                 style={{
